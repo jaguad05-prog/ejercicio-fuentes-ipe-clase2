@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Estantería de entregas v36</title>
+<title>Estantería de entregas v37</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
@@ -427,7 +427,7 @@
 <body>
 
 <header>
-  <h1>Estantería de entregas <span class="version">v36</span></h1>
+  <h1>Estantería de entregas <span class="version">v37</span></h1>
   <span class="cuenta" id="cuenta">Todavía no has cargado nada</span>
   <div class="controles">
     <input type="search" id="buscar" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
@@ -1201,9 +1201,9 @@ function rasterizarHTML(texto){
       'var notas=[].map.call(document.querySelectorAll(".corr-nota"),function(d){return [+d.dataset.n,(d.children[1]||d).textContent.trim()];});' +
       'var fin=document.querySelector(".corr-final p");var fintxt=fin?fin.textContent.trim():"";' +
       'var rub=null,rt=document.querySelector(".rub table");if(rt){var tit=document.querySelector(".rub h3");rub={titulo:tit?tit.textContent.trim():"RÚBRICA",filas:[]};' +
-      '[].forEach.call(rt.querySelectorAll("tr"),function(tr){var td=tr.querySelectorAll("td");if(td.length<4||tr.classList.contains("tot"))return;' +
+      '[].forEach.call(rt.querySelectorAll("tr"),function(tr){var td=tr.querySelectorAll("td");if(td.length<3||tr.classList.contains("tot"))return;' +
       'var pc=td[1].textContent.split("/");var num=function(t){var v=parseFloat(String(t).replace(",","."));return isNaN(v)?0:v;};' +
-      'rub.filas.push({c:td[0].textContent.trim(),pts:num(pc[0]),max:num(pc[1]),exc:td[2].textContent.trim(),com:td[3].textContent.trim()});});}' +
+      'rub.filas.push({c:td[0].textContent.trim(),pts:num(pc[0]),max:num(pc[1]),exc:td.length>3?td[2].textContent.trim():"",com:td[td.length-1].textContent.trim()});});}' +
       'var st=document.createElement("style");st.textContent=".corr-aside,.corr-final,.corr-badge,.corr-bar,.corr-aviso,.rub{display:none!important}.corr-mk{background:none!important;border:0!important;outline:0!important}.corr-wrap{display:block!important}.corr-wrap .hoja{margin:0 auto!important}";' +
       'document.head.appendChild(st);var hu=document.createElement("div");hu.style.height=(260+fintxt.length*0.9)+"px";document.body.appendChild(hu);return {notas:notas,fin:fintxt,rub:rub};}' +
       'function rectas(c,s){if(!c)return null;var h=document.querySelector(".hoja");var hr=h.getBoundingClientRect();var sy=window.scrollY,sx=window.scrollX;var m={};' +
@@ -1554,12 +1554,6 @@ function pintarRubrica(){
     pts.inputMode = 'decimal'; pts.value = numRub(f.pts);
     const mx = document.createElement('span'); mx.className = 'rub-max'; mx.textContent = '/ ' + numRub(f.max);
     h.append(t, pts, mx); d.appendChild(h);
-    if(f.exc){
-      const det = document.createElement('details');
-      const sm = document.createElement('summary'); sm.textContent = 'Excelente';
-      const ex = document.createElement('div'); ex.textContent = f.exc; ex.style.cssText = 'margin-top:4px;line-height:1.4';
-      det.append(sm, ex); d.appendChild(det);
-    }
     const ta = document.createElement('textarea'); ta.value = f.com;
     ta.placeholder = 'Comentario para el alumno';
     d.appendChild(ta); cuerpo.appendChild(d);
@@ -1600,14 +1594,14 @@ $('rubMin').addEventListener('click', () => {
 function lienzoRubrica(r, ancho){
   const tam = Math.max(13, Math.round(ancho / 85));
   const salto = Math.round(tam * 1.38), pad = Math.round(tam * 0.6), m = Math.round(tam * 2.4);
-  const fr = [0.18, 0.10, 0.32, 0.40];
+  const fr = [0.24, 0.12, 0.64];
   const util = ancho - m * 2;
   const cols = fr.map(f => Math.round(util * f));
   const c = document.createElement('canvas'), g = c.getContext('2d');
   const fuente = n => (n ? '700 ' : '400 ') + tam + 'px "Bricolage Grotesque", Arial, sans-serif';
-  const cab = ['Criterio', 'Puntos', 'Excelente (100 %)', 'Comentarios'];
-  const filas = r.filas.map(f => [f.c, numRub(f.pts) + ' / ' + numRub(f.max), f.exc || '', f.com || '']);
-  filas.push(['Nota final', numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)), '', '']);
+  const cab = ['Criterio', 'Puntos', 'Comentarios'];
+  const filas = r.filas.map(f => [f.c, numRub(f.pts) + ' / ' + numRub(f.max), f.com || '']);
+  filas.push(['Nota final', numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)), '']);
   const medir = (fila, negrita) => fila.map((t, i) => { g.font = fuente(negrita || i === 0); return partirLineas(g, t, cols[i] - pad * 2); });
   const lc = medir(cab, true), lf = filas.map((f, k) => medir(f, k === filas.length - 1));
   const altoFila = ls => Math.max(...ls.map(l => l.length)) * salto + pad * 2;
@@ -1625,7 +1619,7 @@ function lienzoRubrica(r, ancho){
       g.fillStyle = fondo ? fondo : (i === 0 || ultima ? '#EEF2F8' : '#fff');
       g.fillRect(x, y, cols[i], h);
       g.strokeStyle = '#C9CED8'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, cols[i], h);
-      g.fillStyle = color || (i === 2 ? '#555' : '#1e1e1e');
+      g.fillStyle = color || '#1e1e1e';
       g.font = fuente(fondo || i === 0 || ultima);
       g.textAlign = i === 1 ? 'center' : 'left';
       l.forEach((t, j) => g.fillText(t, i === 1 ? x + cols[i] / 2 : x + pad, y + pad + j * salto));
@@ -1672,11 +1666,11 @@ function htmlRubrica(r){
     '<h2 style="font-size:15px;letter-spacing:.05em;color:#1F3864;margin:0 0 10px">' + e((r.titulo || 'RÚBRICA').toUpperCase()) + '</h2>' +
     '<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.45">' +
     '<tr style="background:#1F3864;color:#fff"><th style="' + td + ';text-align:left">Criterio</th><th style="' + td + '">Puntos</th>' +
-    '<th style="' + td + ';text-align:left">Excelente (100 %)</th><th style="' + td + ';text-align:left">Comentarios</th></tr>' +
+    '<th style="' + td + ';text-align:left">Comentarios</th></tr>' +
     r.filas.map(f => '<tr><td style="' + td + ';font-weight:700;background:#EEF2F8">' + e(f.c) + '</td><td style="' + td + ';text-align:center;white-space:nowrap">' +
-      numRub(f.pts) + ' / ' + numRub(f.max) + '</td><td style="' + td + ';color:#555">' + e(f.exc || '') + '</td><td style="' + td + '">' + e(f.com || '') + '</td></tr>').join('') +
+      numRub(f.pts) + ' / ' + numRub(f.max) + '</td><td style="' + td + '">' + e(f.com || '') + '</td></tr>').join('') +
     '<tr style="font-weight:800;background:#EEF2F8"><td style="' + td + '">Nota final</td><td style="' + td + ';text-align:center">' +
-    numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)) + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table></div>';
+    numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)) + '</td><td style="' + td + '"></td></tr></table></div>';
 }
 
 /* ---------------------------------------- zoom
