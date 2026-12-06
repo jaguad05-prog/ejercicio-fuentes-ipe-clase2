@@ -334,6 +334,15 @@
     font-size:13px;line-height:1;cursor:pointer;box-shadow:none;padding:0 6px}
   .ficha-panel .fp-cuerpo{overflow:auto;padding:10px 12px 14px}
   .ficha-panel.mini{width:auto}
+  .rub-panel{right:auto;left:24px;width:400px}
+  .rub-panel .rub-total{font:800 14px Arial,Helvetica,sans-serif;color:#1F3864;background:#E6ECF5;border-radius:6px;padding:3px 8px}
+  .rub-panel .rub-crit{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2DED4}
+  .rub-panel .rub-crit h4{margin:0 0 5px;font-size:13.5px;display:flex;align-items:center;gap:6px}
+  .rub-panel .rub-crit h4 span{flex:1}
+  .rub-panel input.rub-pts{width:58px;font:700 13.5px Arial,Helvetica,sans-serif;text-align:center;border:1px solid #D8CFBA;border-radius:6px;padding:3px 4px}
+  .rub-panel input.rub-pts:focus{outline:none;border-color:#C8102E}
+  .rub-panel .rub-max{font-size:13px;color:#555;white-space:nowrap}
+  .rub-panel details{margin:0 0 5px}
   .ficha-panel.mini .fp-cuerpo{display:none}
   .ficha-panel .fp-crit{margin-bottom:12px}
   .ficha-panel .fp-crit h4{margin:0 0 4px;font-size:13.5px}
@@ -514,6 +523,14 @@
         <button id="fichaMin" title="Encoger o desplegar">–</button>
       </div>
       <div class="fp-cuerpo" id="fichaCuerpo"></div>
+    </div>
+    <div class="ficha-panel rub-panel" id="rubPanel" hidden>
+      <div class="fp-cab" id="rubCab" title="Arrastra para moverla">
+        <b id="rubTit">Rúbrica</b>
+        <span class="rub-total" id="rubTotal"></span>
+        <button id="rubMin" title="Encoger o desplegar">–</button>
+      </div>
+      <div class="fp-cuerpo" id="rubCuerpo"></div>
     </div>
     <input type="file" id="inFicha" accept=".docx,.json" hidden>
     <div class="audio-ficha" id="audioFicha" hidden>
@@ -757,7 +774,8 @@ function nuevaObra(alumno, archivo, blob, carpeta){
     url: URL.createObjectURL(blob),
     thumb: null, paginas: 1, duracion: 0,
     visto: !!(guardada && guardada.visto),
-    corrHecha: !!(guardada && guardada.imp)
+    corrHecha: !!(guardada && guardada.imp),
+    rub: (guardada && guardada.rub) || null
   };
   if(guardada && guardada.anot){
     Object.keys(guardada.anot).forEach(pag => anotaciones.set(clave + ':' + pag, guardada.anot[pag]));
@@ -1172,8 +1190,12 @@ function rasterizarHTML(texto){
       'function previa(){var w=document.querySelector(".corr-wrap");if(!w)return null;' +
       'var notas=[].map.call(document.querySelectorAll(".corr-nota"),function(d){return [+d.dataset.n,(d.children[1]||d).textContent.trim()];});' +
       'var fin=document.querySelector(".corr-final p");var fintxt=fin?fin.textContent.trim():"";' +
-      'var st=document.createElement("style");st.textContent=".corr-aside,.corr-final,.corr-badge,.corr-bar,.corr-aviso{display:none!important}.corr-mk{background:none!important;border:0!important;outline:0!important}.corr-wrap{display:block!important}.corr-wrap .hoja{margin:0 auto!important}";' +
-      'document.head.appendChild(st);var hu=document.createElement("div");hu.style.height=(260+fintxt.length*0.9)+"px";document.body.appendChild(hu);return {notas:notas,fin:fintxt};}' +
+      'var rub=null,rt=document.querySelector(".rub table");if(rt){var tit=document.querySelector(".rub h3");rub={titulo:tit?tit.textContent.trim():"RÚBRICA",filas:[]};' +
+      '[].forEach.call(rt.querySelectorAll("tr"),function(tr){var td=tr.querySelectorAll("td");if(td.length<4||tr.classList.contains("tot"))return;' +
+      'var pc=td[1].textContent.split("/");var num=function(t){var v=parseFloat(String(t).replace(",","."));return isNaN(v)?0:v;};' +
+      'rub.filas.push({c:td[0].textContent.trim(),pts:num(pc[0]),max:num(pc[1]),exc:td[2].textContent.trim(),com:td[3].textContent.trim()});});}' +
+      'var st=document.createElement("style");st.textContent=".corr-aside,.corr-final,.corr-badge,.corr-bar,.corr-aviso,.rub{display:none!important}.corr-mk{background:none!important;border:0!important;outline:0!important}.corr-wrap{display:block!important}.corr-wrap .hoja{margin:0 auto!important}";' +
+      'document.head.appendChild(st);var hu=document.createElement("div");hu.style.height=(260+fintxt.length*0.9)+"px";document.body.appendChild(hu);return {notas:notas,fin:fintxt,rub:rub};}' +
       'function rectas(c,s){if(!c)return null;var h=document.querySelector(".hoja");var hr=h.getBoundingClientRect();var sy=window.scrollY,sx=window.scrollX;var m={};' +
       '[].forEach.call(document.querySelectorAll(".corr-mk"),function(sp){var n=+sp.dataset.n;m[n]=m[n]||[];[].forEach.call(sp.getClientRects(),function(r){if(r.width>2)m[n].push([(r.left+sx)*s,(r.top+sy)*s,r.width*s,r.height*s]);});});' +
       'var ps=h.querySelectorAll(".parrafo p,.parrafo,p"),ult=hr;for(var i=ps.length-1;i>=0;i--){var b=ps[i].getBoundingClientRect();if(b.height>0){ult=b;break;}}' +
@@ -1388,6 +1410,7 @@ async function dibujarPagina(){
     margen.hidden = true;
     capaAncla.innerHTML = '';
     vTotalPag = 1; vPag = 1;
+    $('rubPanel').hidden = true;
     $('fichaFrame').srcdoc = await o.blob.text();
     pintarCorrecciones();
     $('vPos').textContent = 'Ficha interactiva';
@@ -1409,6 +1432,7 @@ async function dibujarPagina(){
   }
 
   if(ES_MEDIA(o.tipo)){
+    $('rubPanel').hidden = true;
     modoMedia(true);
     margen.hidden = true;
     capaAncla.innerHTML = '';
@@ -1485,10 +1509,136 @@ async function dibujarPagina(){
   notaSel = null;
   capaT.innerHTML = '';
   await restaurarAnotacion();
+  if(o.tipo === 'web' && o.corrPrevia && o.corrPrevia.rub && !o.rub){
+    o.rub = JSON.parse(JSON.stringify(o.corrPrevia.rub));
+    persistirMarcas(o);
+  }
   if(o.tipo === 'web' && o.corrPrevia && !o.corrHecha) importarCorreccionPrevia(o);
+  pintarRubrica();
   $('zoomCaja').style.display = '';
   aplicarZoom();
   pintarTextos();
+}
+
+
+/* ------------------ rúbrica de las correcciones de Claude
+   Si la corrección trae una tabla de rúbrica, la estantería la quita de la
+   imagen y la pone en este panel, para cambiar puntos y comentarios como
+   texto. Al guardar, la rúbrica se dibuja debajo de la entrega. */
+const numRub = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+function totalRub(r){ return r.filas.reduce((t, f) => t + (+f.pts || 0), 0); }
+function maxRub(r){ return r.filas.reduce((t, f) => t + (+f.max || 0), 0); }
+function pintarRubrica(){
+  const o = obras[vIdx], p = $('rubPanel');
+  if(!o || !o.rub || o.tipo !== 'web' || fichaViva){ p.hidden = true; return; }
+  p.hidden = false;
+  const r = o.rub, cuerpo = $('rubCuerpo');
+  $('rubTit').textContent = 'Rúbrica';
+  const total = () => { $('rubTotal').textContent = numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)); };
+  cuerpo.innerHTML = '';
+  r.filas.forEach(f => {
+    const d = document.createElement('div'); d.className = 'rub-crit';
+    const h = document.createElement('h4');
+    const t = document.createElement('span'); t.textContent = f.c;
+    const pts = document.createElement('input'); pts.className = 'rub-pts'; pts.type = 'text';
+    pts.inputMode = 'decimal'; pts.value = numRub(f.pts);
+    const mx = document.createElement('span'); mx.className = 'rub-max'; mx.textContent = '/ ' + numRub(f.max);
+    h.append(t, pts, mx); d.appendChild(h);
+    if(f.exc){
+      const det = document.createElement('details');
+      const sm = document.createElement('summary'); sm.textContent = 'Excelente';
+      const ex = document.createElement('div'); ex.textContent = f.exc; ex.style.cssText = 'margin-top:4px;line-height:1.4';
+      det.append(sm, ex); d.appendChild(det);
+    }
+    const ta = document.createElement('textarea'); ta.value = f.com;
+    ta.placeholder = 'Comentario para el alumno';
+    d.appendChild(ta); cuerpo.appendChild(d);
+    pts.addEventListener('keydown', e => e.stopPropagation());
+    ta.addEventListener('keydown', e => e.stopPropagation());
+    pts.addEventListener('input', () => {
+      const v = parseFloat(pts.value.replace(',', '.'));
+      f.pts = isNaN(v) ? 0 : v; total(); persistirMarcas(o);
+    });
+    ta.addEventListener('input', () => { f.com = ta.value; persistirMarcas(o); });
+  });
+  total();
+}
+$('rubMin').addEventListener('click', () => {
+  const p = $('rubPanel');
+  p.classList.toggle('mini');
+  $('rubMin').textContent = p.classList.contains('mini') ? '+' : '–';
+});
+(function(){
+  const c = $('rubPanel'), cab = $('rubCab');
+  let dx = 0, dy = 0, arr = false;
+  cab.addEventListener('pointerdown', ev => {
+    if(ev.target.tagName === 'BUTTON') return;
+    const r = c.getBoundingClientRect();
+    dx = ev.clientX - r.left; dy = ev.clientY - r.top; arr = true;
+    cab.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  cab.addEventListener('pointermove', ev => {
+    if(!arr) return;
+    const x = Math.min(Math.max(0, ev.clientX - dx), window.innerWidth - 120);
+    const y = Math.min(Math.max(0, ev.clientY - dy), window.innerHeight - 40);
+    c.style.left = x + 'px'; c.style.top = y + 'px'; c.style.right = 'auto';
+  });
+  cab.addEventListener('pointerup', () => { arr = false; });
+})();
+
+/* Dibuja la rúbrica como tabla en un lienzo del ancho dado */
+function lienzoRubrica(r, ancho){
+  const tam = Math.max(13, Math.round(ancho / 85));
+  const salto = Math.round(tam * 1.38), pad = Math.round(tam * 0.6), m = Math.round(tam * 2.4);
+  const fr = [0.18, 0.10, 0.32, 0.40];
+  const util = ancho - m * 2;
+  const cols = fr.map(f => Math.round(util * f));
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const fuente = n => (n ? '700 ' : '400 ') + tam + 'px "Bricolage Grotesque", Arial, sans-serif';
+  const cab = ['Criterio', 'Puntos', 'Excelente (100 %)', 'Comentarios'];
+  const filas = r.filas.map(f => [f.c, numRub(f.pts) + ' / ' + numRub(f.max), f.exc || '', f.com || '']);
+  filas.push(['Nota final', numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)), '', '']);
+  const medir = (fila, negrita) => fila.map((t, i) => { g.font = fuente(negrita || i === 0); return partirLineas(g, t, cols[i] - pad * 2); });
+  const lc = medir(cab, true), lf = filas.map((f, k) => medir(f, k === filas.length - 1));
+  const altoFila = ls => Math.max(...ls.map(l => l.length)) * salto + pad * 2;
+  const tituloAlto = Math.round(tam * 3.2);
+  const alto = m + tituloAlto + altoFila(lc) + lf.reduce((t, l) => t + altoFila(l), 0) + m;
+  c.width = ancho; c.height = alto;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, ancho, alto);
+  g.fillStyle = '#1F3864'; g.fillRect(m, m, util, Math.max(2, Math.round(tam * 0.2)));
+  g.font = '800 ' + Math.round(tam * 0.95) + 'px Arial, sans-serif'; g.textBaseline = 'top';
+  g.fillText((r.titulo || 'RÚBRICA').toUpperCase(), m, m + Math.round(tam * 1.1));
+  let y = m + tituloAlto;
+  const fila = (ls, fondo, color, ultima) => {
+    const h = altoFila(ls); let x = m;
+    ls.forEach((l, i) => {
+      g.fillStyle = fondo ? fondo : (i === 0 || ultima ? '#EEF2F8' : '#fff');
+      g.fillRect(x, y, cols[i], h);
+      g.strokeStyle = '#C9CED8'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, cols[i], h);
+      g.fillStyle = color || (i === 2 ? '#555' : '#1e1e1e');
+      g.font = fuente(fondo || i === 0 || ultima);
+      g.textAlign = i === 1 ? 'center' : 'left';
+      l.forEach((t, j) => g.fillText(t, i === 1 ? x + cols[i] / 2 : x + pad, y + pad + j * salto));
+      x += cols[i];
+    });
+    g.textAlign = 'left'; y += h;
+  };
+  fila(lc, '#1F3864', '#fff');
+  lf.forEach((l, k) => fila(l, null, null, k === lf.length - 1));
+  return c;
+}
+function htmlRubrica(r){
+  const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const td = 'border:1px solid #C9CED8;padding:7px 8px;vertical-align:top';
+  return '<div style="max-width:1400px;margin:18px auto;padding:0 18px;font-family:Arial,Helvetica,sans-serif">' +
+    '<h2 style="font-size:15px;letter-spacing:.05em;color:#1F3864;margin:0 0 10px">' + e((r.titulo || 'RÚBRICA').toUpperCase()) + '</h2>' +
+    '<table style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.45">' +
+    '<tr style="background:#1F3864;color:#fff"><th style="' + td + ';text-align:left">Criterio</th><th style="' + td + '">Puntos</th>' +
+    '<th style="' + td + ';text-align:left">Excelente (100 %)</th><th style="' + td + ';text-align:left">Comentarios</th></tr>' +
+    r.filas.map(f => '<tr><td style="' + td + ';font-weight:700;background:#EEF2F8">' + e(f.c) + '</td><td style="' + td + ';text-align:center;white-space:nowrap">' +
+      numRub(f.pts) + ' / ' + numRub(f.max) + '</td><td style="' + td + ';color:#555">' + e(f.exc || '') + '</td><td style="' + td + '">' + e(f.com || '') + '</td></tr>').join('') +
+    '<tr style="font-weight:800;background:#EEF2F8"><td style="' + td + '">Nota final</td><td style="' + td + ';text-align:center">' +
+    numRub(totalRub(r)) + ' / ' + numRub(maxRub(r)) + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr></table></div>';
 }
 
 /* ---------------------------------------- zoom
@@ -1571,7 +1721,7 @@ function persistirMarcas(o){
   textos.forEach((v, k) => {
     if(k.startsWith(o.clave + ':') && v.length) txs[k.slice(o.clave.length + 1)] = v;
   });
-  const registro = {visto: o.visto, anot, textos: txs, imp: !!o.corrHecha};
+  const registro = {visto: o.visto, anot, textos: txs, imp: !!o.corrHecha, rub: o.rub || null};
   marcas.set(o.clave, registro);
   guardarEn('marcas', o.clave, registro).catch(() => {});
 }
@@ -1928,6 +2078,7 @@ $('fichaMin').addEventListener('click', () => {
 
 function cerrar(){
   mostrarAudioFicha(null);
+  $('rubPanel').hidden = true;
   $('visor').classList.remove('abierto');
   $('repAudio').pause(); $('repVideo').pause();
   $('repAudio').removeAttribute('src'); $('repVideo').removeAttribute('src');
@@ -2468,8 +2619,10 @@ async function componer(){
   const c = document.createElement('canvas');
   const disp = hayNotas() ? disposicion() : null;
   const anchoM = disp ? disp.anchoM : 0;
+  const ob = obras[vIdx];
+  const rubC = (ob && ob.rub && ob.tipo === 'web') ? lienzoRubrica(ob.rub, base.width + anchoM) : null;
   c.width = base.width + anchoM;
-  c.height = base.height;
+  c.height = base.height + (rubC ? rubC.height : 0);
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   g.drawImage(base, 0, 0);
@@ -2478,9 +2631,10 @@ async function componer(){
     dibujarAnclas(g, disp);
     g.save();
     g.translate(base.width, 0);
-    dibujarMargen(g, disp, c.height);
+    dibujarMargen(g, disp, base.height);
     g.restore();
   }
+  if(rubC) g.drawImage(rubC, 0, base.height);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
 
@@ -2503,9 +2657,10 @@ async function componerFicha(o){
       ? '<ol style="margin:0;padding-left:22px;font-size:14px;line-height:1.6;color:#2B2B30">' + filas + '</ol>'
       : '<p style="margin:0;font-size:14px;color:#6B6B72">Sin comentarios.</p>') +
     '</div></div>';
+  const todo = bloque + (o.rub ? htmlRubrica(o.rub) : '');
   const salida = original.includes('</body>')
-    ? original.replace('</body>', bloque + '</body>')
-    : original + bloque;
+    ? original.replace('</body>', todo + '</body>')
+    : original + todo;
   return new Blob([salida], {type: 'text/html'});
 }
 
