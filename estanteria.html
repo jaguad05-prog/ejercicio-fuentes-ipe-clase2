@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Estantería de entregas v35</title>
+<title>Estantería de entregas v36</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
@@ -335,6 +335,16 @@
   .ficha-panel .fp-cuerpo{overflow:auto;padding:10px 12px 14px}
   .ficha-panel.mini{width:auto}
   .rub-panel{right:auto;left:24px;width:400px}
+  .elegir-fondo{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+  .elegir-caja{background:#FBF7EC;color:#14211F;border-radius:14px;padding:20px 22px;width:400px;max-width:92vw;
+    font-family:Arial,Helvetica,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+  .elegir-caja h3{margin:0 0 6px;font-size:16px}
+  .elegir-caja p{margin:0 0 14px;font-size:13px;color:#555;line-height:1.4}
+  .elegir-caja button{display:block;width:100%;text-align:left;margin:0 0 8px;padding:10px 12px;border-radius:9px;
+    border:1px solid #D8CFBA;background:#fff;color:#14211F;font:600 14px Arial,Helvetica,sans-serif;cursor:pointer}
+  .elegir-caja button small{display:block;font-weight:400;font-size:12px;color:#666;margin-top:2px}
+  .elegir-caja button:hover{border-color:#C8102E}
+  .elegir-caja button.no{text-align:center;background:none;border:0;color:#8A3626;margin:4px 0 0}
   .rub-panel .rub-total{font:800 14px Arial,Helvetica,sans-serif;color:#1F3864;background:#E6ECF5;border-radius:6px;padding:3px 8px}
   .rub-panel .rub-crit{margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #E2DED4}
   .rub-panel .rub-crit h4{margin:0 0 5px;font-size:13.5px;display:flex;align-items:center;gap:6px}
@@ -417,7 +427,7 @@
 <body>
 
 <header>
-  <h1>Estantería de entregas <span class="version">v35</span></h1>
+  <h1>Estantería de entregas <span class="version">v36</span></h1>
   <span class="cuenta" id="cuenta">Todavía no has cargado nada</span>
   <div class="controles">
     <input type="search" id="buscar" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
@@ -1627,6 +1637,34 @@ function lienzoRubrica(r, ancho){
   lf.forEach((l, k) => fila(l, null, null, k === lf.length - 1));
   return c;
 }
+/* Al guardar una entrega con rúbrica, se elige qué guardar */
+function elegirParte(varias){
+  return new Promise(res => {
+    const f = document.createElement('div'); f.className = 'elegir-fondo';
+    f.innerHTML = '<div class="elegir-caja"><h3>¿Qué quieres guardar?</h3>' +
+      '<p>' + (varias ? 'Se aplica a todas las entregas corregidas que tienen rúbrica.' : 'Esta entrega tiene rúbrica.') + '</p>' +
+      '<button data-m="todo">Todo<small>El reportaje con los apuntes y la rúbrica debajo, en una imagen</small></button>' +
+      '<button data-m="reportaje">Solo el reportaje corregido<small>Con los apuntes y la valoración, sin la rúbrica (imagen)</small></button>' +
+      '<button data-m="rubrica">Solo la rúbrica<small>En Word, para seguir corrigiéndola o subirla tal cual</small></button>' +
+      '<button class="no" data-m="">Cancelar</button></div>';
+    f.addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if(!b && e.target !== f) return;
+      f.remove(); res(b ? (b.dataset.m || null) : null);
+    });
+    document.body.appendChild(f);
+  });
+}
+function wordRubrica(o){
+  const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" ' +
+    'xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Rúbrica</title>' +
+    '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->' +
+    '<style>@page Section1{size:841.9pt 595.3pt;mso-page-orientation:landscape;margin:50pt 50pt 50pt 50pt}' +
+    'div.Section1{page:Section1}body{font-family:Arial,sans-serif;font-size:11pt}</style></head><body><div class="Section1">' +
+    '<p style="font-size:11pt;color:#555">Alumno: ' + e(o.alumno) + '</p>' + htmlRubrica(o.rub) + '</div></body></html>';
+  return new Blob(['\ufeff' + html], {type: 'application/msword'});
+}
 function htmlRubrica(r){
   const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const td = 'border:1px solid #C9CED8;padding:7px 8px;vertical-align:top';
@@ -2612,7 +2650,7 @@ function nombreSalida(o, idx, pag, total){
   return (base + (total > 1 ? '_pag' + pag : '') + '_corregida.png').replace(/\s+/g, '_');
 }
 
-async function componer(){
+async function componer(modo){
   // Sin la tipografía cargada, el navegador mediría con otra fuente
   // y el texto se partiría por sitios distintos.
   try{ await document.fonts.ready; }catch(err){}
@@ -2620,7 +2658,7 @@ async function componer(){
   const disp = hayNotas() ? disposicion() : null;
   const anchoM = disp ? disp.anchoM : 0;
   const ob = obras[vIdx];
-  const rubC = (ob && ob.rub && ob.tipo === 'web') ? lienzoRubrica(ob.rub, base.width + anchoM) : null;
+  const rubC = (ob && ob.rub && ob.tipo === 'web' && modo !== 'reportaje') ? lienzoRubrica(ob.rub, base.width + anchoM) : null;
   c.width = base.width + anchoM;
   c.height = base.height + (rubC ? rubC.height : 0);
   const g = c.getContext('2d');
@@ -2731,7 +2769,15 @@ async function guardarCorregida(){
   const o = obras[vIdx];
   const esFicha = o.tipo === 'web' && fichaViva;
   const esMedia = ES_MEDIA(o.tipo);
-  const nombre = (esFicha || esMedia)
+  let modo = 'todo';
+  if(o.rub && o.tipo === 'web' && !esFicha){
+    modo = await elegirParte(false);
+    if(!modo) return;
+  }
+  const soloRub = modo === 'rubrica';
+  const nombre = soloRub
+    ? nombreSalida(o, vIdx, 1, 1).replace(/_corregida\.png$/, '_rubrica.doc')
+    : (esFicha || esMedia)
     ? nombreSalida(o, vIdx, 1, 1).replace(/\.png$/, '.html')
     : nombreSalida(o, vIdx, vPag, vTotalPag);
 
@@ -2743,7 +2789,7 @@ async function guardarCorregida(){
     }
   }
   const dir = await carpetaSalida(true);
-  const blob = esFicha ? await componerFicha(o) : esMedia ? await componerMedia(o) : await componer();
+  const blob = soloRub ? wordRubrica(o) : esFicha ? await componerFicha(o) : esMedia ? await componerMedia(o) : await componer(modo);
 
   if(dir){
     try{
@@ -2751,8 +2797,8 @@ async function guardarCorregida(){
       let aviso = 'Guardada en «' + CARPETA_SALIDA + '»';
       const dm = await carpetaDeAlumno(o);
       if(dm) aviso += ' y en «' + CARPETA_MOODLE + '»';
-      if(dm) await escribirEn(dm, 'corregida_' + o.archivo.replace(/\.[^.]+$/, '') +
-                               ((esFicha || esMedia) ? '.html' : '.png'), blob);
+      if(dm) await escribirEn(dm, (soloRub ? 'rubrica_' : 'corregida_') + o.archivo.replace(/\.[^.]+$/, '') +
+                               (soloRub ? '.doc' : (esFicha || esMedia) ? '.html' : '.png'), blob);
       if(await guardarFichaDe(o, vIdx, dir, dm)) aviso += ', con la ficha';
       $('vPos').textContent = aviso;
       avisoGuardado('\u2713 ' + aviso + '\n' + handleDestino.name + ' › ' + CARPETA_SALIDA + ' › ' + nombre);
@@ -2801,6 +2847,11 @@ $('tGuardarTodas').addEventListener('click', async () => {
   if(!handleDestino && typeof window.showDirectoryPicker === 'function'){
     if(confirm('No has elegido carpeta de guardado. ¿La eliges ahora?')) await elegirDestino();
   }
+  let modo = 'todo';
+  if(conMarcas.some(({o}) => o.rub && o.tipo === 'web')){
+    modo = await elegirParte(true);
+    if(!modo) return;
+  }
   const dir = await carpetaSalida(true);
   if(!dir && !confirm(conMarcas.length + ' entregas corregidas. Sin carpeta elegida se bajarán una a una a Descargas. ¿Sigo?')) return;
 
@@ -2813,7 +2864,20 @@ $('tGuardarTodas').addEventListener('click', async () => {
       .sort((a, b) => a - b);
     if(!paginas.length) paginas.push(1);
     await guardarFichaDe(o, i, dir, dir ? await carpetaDeAlumno(o) : null);
-    if(o.tipo === 'web' || ES_MEDIA(o.tipo)){
+    const conRub = o.tipo === 'web' && !!o.rub;
+    if(conRub && modo === 'rubrica'){
+      const blob = wordRubrica(o);
+      const nombre = nombreSalida(o, i, 1, 1).replace(/_corregida\.png$/, '_rubrica.doc');
+      if(dir){
+        await escribirEn(dir, nombre, blob);
+        const dm = await carpetaDeAlumno(o);
+        if(dm) await escribirEn(dm, 'rubrica_' + o.archivo.replace(/\.[^.]+$/, '') + '.doc', blob);
+      }else bajarSuelta(nombre, blob);
+      hechas++;
+      mostrarProgreso('Guardando corregidas · ' + hechas, hechas, conMarcas.length);
+      continue;
+    }
+    if((o.tipo === 'web' && !conRub && !o.corrPrevia) || ES_MEDIA(o.tipo)){
       const blob = o.tipo === 'web' ? await componerFicha(o) : await componerMedia(o);
       const nombre = nombreSalida(o, i, 1, 1).replace(/\.png$/, '.html');
       if(dir){
@@ -2829,7 +2893,7 @@ $('tGuardarTodas').addEventListener('click', async () => {
       vIdx = i; vPag = pag;
       await dibujarPagina();
       pintarTextos();
-      const blob = await componer();
+      const blob = await componer(modo);
       const nombre = nombreSalida(o, i, pag, paginas.length > 1 ? 2 : 1);
       if(dir){
         await escribirEn(dir, nombre, blob);
